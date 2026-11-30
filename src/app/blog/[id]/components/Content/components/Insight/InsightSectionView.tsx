@@ -13,7 +13,7 @@ interface InsightSectionViewProps {
 
 /**
  * 인사이트 섹션 컴포넌트
- * Gemini API를 통해 생성된 요약 내용을 표시
+ * API를 통해 생성된 인사이트을 표시
  */
 export function InsightSectionView({ streamState }: InsightSectionViewProps) {
     return (

@@ -40,7 +40,7 @@ AI 모의 면접을 대표 기능으로 하며, 개발자들이 겪는 가장 �
 - **Runtime**: Node.js 18.x
 - **Database**: Firebase Firestore
 - **Data Connect**: Firebase Data Connect
-- **AI Integration**: Google Generative AI
+- **AI Integration**: OpenAI (`gpt-4.1-mini`)
 
 ### Infrastructure
 - **Hosting**: Vercel (Production)
@@ -99,7 +99,7 @@ techtalk_web/
 블로그 페이지는 **하이브리드 렌더링** 방식으로 동작합니다:
 
 **📊 분석 정보가 서버에 없는 경우:**
-- **Gemini AI**로 실시간 프롬프트 전송
+- Next.js 서버에서 OpenAI로 생성 요청을 보냅니다. `OPENAI_API_KEY`는 서버 환경 변수로 설정하세요.
 - **스트리밍 방식**으로 분석 결과를 실시간 출력
 - 사용자에게 점진적으로 콘텐츠 표시
 

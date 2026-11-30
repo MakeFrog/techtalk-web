@@ -1,5 +1,30 @@
-import { style } from '@vanilla-extract/css';
+import { style, styleVariants } from '@vanilla-extract/css';
 
+// 기본 컨테이너 스타일 (marginTop 제외)
+const baseContainer = style({
+    margin: '0 auto',
+    marginBottom: '42px',
+    width: '100%',
+    maxWidth: '672px',
+    boxSizing: 'border-box',
+    paddingLeft: '16px',
+    paddingRight: '16px',
+    overflowX: 'hidden',
+    overflowWrap: 'break-word',
+    wordBreak: 'break-word',
+});
+
+// 환경별 marginTop variants
+export const containerVariants = styleVariants({
+    mobile: [baseContainer, {
+        marginTop: '4px',
+    }],
+    pc: [baseContainer, {
+        marginTop: '24px',
+    }]
+});
+
+// 기본 컨테이너 (하위호환성을 위해 유지)
 export const container = style({
     margin: '0 auto',
     marginTop: '24px',

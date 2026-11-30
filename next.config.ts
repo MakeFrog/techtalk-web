@@ -7,6 +7,7 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
 });
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ['@google-cloud/firestore', 'google-auth-library'],
   // 성능 최적화 설정
   poweredByHeader: false, // X-Powered-By 헤더 제거
   generateEtags: false,   // ETag 생성 비활성화 (CDN 사용 시)
@@ -32,16 +33,6 @@ const nextConfig: NextConfig = {
     // 이미지 최적화 설정
     formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 60,
-  },
-
-  // Next.js 15에서 변경된 설정
-  serverExternalPackages: ['@google/generative-ai'],
-
-  experimental: {
-    // 서버 컴포넌트 최적화
-    serverComponentsExternalPackages: ['@google/generative-ai'],
-    // PPR (Partial Prerendering) 활성화 - Next.js 14+
-    // ppr: true,
   },
 
   compress: true,
@@ -76,14 +67,6 @@ const nextConfig: NextConfig = {
             test: /[\\/]node_modules[\\/](react|react-dom)[\\/]/,
             name: 'react',
             priority: 30,
-            chunks: 'all',
-            enforce: true,
-          },
-          // AI 관련 라이브러리 분리 (큰 사이즈)
-          ai: {
-            test: /[\\/]node_modules[\\/]@google[\\/]generative-ai[\\/]/,
-            name: 'ai',
-            priority: 25,
             chunks: 'all',
             enforce: true,
           },

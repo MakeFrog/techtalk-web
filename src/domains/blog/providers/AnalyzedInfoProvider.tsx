@@ -151,11 +151,7 @@ export function AnalyzedInfoProvider({ children }: AnalyzedInfoProviderProps) {
             const response = await fetch('/api/blog/insights', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: blogState.data.title,
-                    text: blogState.data.content,
-                    documentId
-                })
+                body: JSON.stringify({ documentId })
             });
 
             if (response.ok) {
@@ -206,11 +202,7 @@ export function AnalyzedInfoProvider({ children }: AnalyzedInfoProviderProps) {
             const response = await fetch('/api/blog/questions', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: blogState.data.title,
-                    content: blogState.data.content,
-                    documentId
-                })
+                body: JSON.stringify({ documentId })
             });
 
             if (response.ok) {
@@ -259,11 +251,7 @@ export function AnalyzedInfoProvider({ children }: AnalyzedInfoProviderProps) {
             const response = await fetch('/api/blog/toc', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: blogState.data.title,
-                    text: blogState.data.content,
-                    documentId
-                })
+                body: JSON.stringify({ documentId })
             });
 
             if (response.ok) {
@@ -314,11 +302,7 @@ export function AnalyzedInfoProvider({ children }: AnalyzedInfoProviderProps) {
             const response = await fetch('/api/blog/keywords', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: blogState.data.title,
-                    text: blogState.data.content,
-                    documentId
-                })
+                body: JSON.stringify({ documentId })
             });
 
             if (response.ok) {
@@ -370,13 +354,7 @@ export function AnalyzedInfoProvider({ children }: AnalyzedInfoProviderProps) {
             const response = await fetch('/api/blog/summary', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    title: blogState.data.title,
-                    text: blogState.data.content,
-                    toc: state.toc,
-                    keywords: state.programming_keywords,
-                    documentId
-                })
+                body: JSON.stringify({ documentId })
             });
 
             if (response.ok) {
@@ -493,15 +471,7 @@ export function AnalyzedInfoProvider({ children }: AnalyzedInfoProviderProps) {
             summary: state.fieldStatus.summary
         });
 
-        // 병렬로 독립적인 항목들 로딩
-        if (state.fieldStatus.insight === 'pending') {
-            console.log('🚀 [AnalyzedInfo] 인사이트 로딩 예약');
-            loadInsight();
-        }
-        if (state.fieldStatus.qna === 'pending') {
-            console.log('🚀 [AnalyzedInfo] 질문 로딩 예약');
-            loadQuestions();
-        }
+        // 인사이트와 면접 질문 생성은 화면의 스트리밍 훅에서 처리합니다.
         if (state.fieldStatus.toc === 'pending') {
             console.log('🚀 [AnalyzedInfo] 목차 로딩 예약');
             loadToc();
@@ -527,8 +497,6 @@ export function AnalyzedInfoProvider({ children }: AnalyzedInfoProviderProps) {
         state.isInitialCheckComplete,
         state.fieldStatus,
         blogState,
-        loadInsight,
-        loadQuestions,
         loadToc,
         loadKeywords,
         loadSummary

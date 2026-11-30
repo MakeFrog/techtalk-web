@@ -2,10 +2,11 @@
 
 import { Gap } from "@/components/gap/Gap.tsx";
 import ContentHeader from "./components/ContentHeader/ContentHeader.tsx";
-import { container, loadingContainer, errorContainer, errorDetailText } from "./Content.css.ts";
+import { containerVariants, loadingContainer, errorContainer, errorDetailText } from "./Content.css.ts";
 import { useInsightStream } from "@/domains/blog/hooks/useInsightStream";
 import { useBlogBasicInfo } from "@/domains/blog/providers/BlogBasicInfoProvider";
-import { useEffect, Suspense, lazy } from "react";
+import { useEffect, Suspense, lazy, useState } from "react";
+import { isMobileDevice } from "@/utils/clientUtils";
 
 import { InsightSectionViewLoader } from "./components/Insight/InsightSectionView.tsx";
 import SectionLoader from "@/components/loading/SectionLoader/SectionLoader.tsx";
@@ -19,6 +20,15 @@ const SummarySectionView = lazy(() => import("./components/Summary/SummarySectio
 export default function Content() {
     // BlogBasicInfoProvider에서 데이터와 상태 가져오기
     const { state } = useBlogBasicInfo();
+
+    // 환경별 스타일 적용
+    const [isMobile, setIsMobile] = useState(false);
+
+    useEffect(() => {
+        setIsMobile(isMobileDevice());
+    }, []);
+
+    const containerClass = isMobile ? containerVariants.mobile : containerVariants.pc;
 
     // 인사이트 스트림 상태
     const { state: insightState, startStreaming: startInsightStreaming } = useInsightStream();
@@ -46,7 +56,7 @@ export default function Content() {
     // 로딩 상태 표시
     if (state.status === 'loading') {
         return (
-            <section className={container}>
+            <section className={containerClass}>
                 <div className={loadingContainer}>
                     {/* 블로그 데이터를 로딩 중입니다... */}
                 </div>
@@ -57,7 +67,7 @@ export default function Content() {
     // 에러 상태 표시
     if (state.status === 'error') {
         return (
-            <section className={container}>
+            <section className={containerClass}>
                 <div className={errorContainer}>
                     <span>⚠️</span>
                     <span>블로그 로딩 중 오류가 발생했습니다.</span>
@@ -71,7 +81,7 @@ export default function Content() {
 
     // 정상적인 콘텐츠 렌더링 (state.status === 'success')
     return (
-        <section className={container}>
+        <section className={containerClass}>
             <ContentHeader />
             <Gap size={24} />
 

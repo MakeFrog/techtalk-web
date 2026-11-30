@@ -1,68 +1,16 @@
+import { prepareBlogGeneration } from '@/domains/blog/services/blogGenerationRequest';
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { updateAnalyzedInfo, checkFieldExists } from '@/domains/blog/services/analyzedInfoService';
+import { generateBlogJson } from '@/domains/blog/services/openaiService';
+import { updateAnalyzedInfo } from '@/domains/blog/services/analyzedInfoService';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function POST(request: NextRequest) {
     try {
         console.log('🔍 [TOC API] 요청 시작');
 
-        const { title, text, documentId } = await request.json();
-        console.log('📥 [TOC API] 요청 데이터:', {
-            titleLength: title?.length,
-            textLength: text?.length,
-            documentId,
-            hasDocumentId: !!documentId
-        });
-
-        if (!title || !text) {
-            console.log('❌ [TOC API] 필수 데이터 누락');
-            return NextResponse.json(
-                { error: '제목과 본문이 필요합니다.' },
-                { status: 400 }
-            );
-        }
-
-        // documentId가 있으면 기존 저장된 목차 확인
-        if (documentId) {
-            console.log('🔍 [TOC API] 기존 목차 확인 중:', documentId);
-            const existsResult = await checkFieldExists(documentId, 'toc');
-
-            if (existsResult.exists) {
-                console.log('✅ [TOC API] 기존 목차 발견, 저장된 데이터 반환');
-                return NextResponse.json(
-                    {
-                        message: '기존 저장된 목차를 사용합니다.',
-                        useExisting: true,
-                        toc: existsResult.data // 실제 저장된 목차 데이터
-                    },
-                    { status: 200 }
-                );
-            }
-            console.log('📭 [TOC API] 기존 목차 없음, 새로 생성');
-        }
-
-        console.log('🔑 [TOC API] API 키 확인:', !!process.env.GEMINI_API_KEY);
-
-        if (!process.env.GEMINI_API_KEY) {
-            console.error('❌ [TOC API] GEMINI_API_KEY 환경변수 없음');
-            return NextResponse.json(
-                { error: 'API 키가 설정되지 않았습니다.' },
-                { status: 500 }
-            );
-        }
-
-        // Gemini Flash 2.0 모델 설정
-        const model = genAI.getGenerativeModel({
-            model: "gemini-2.0-flash",
-            generationConfig: {
-                temperature: 1.0,
-                topK: 40,
-                topP: 0.95,
-                maxOutputTokens: 1000,
-            }
-        });
+        const prepared = await prepareBlogGeneration(request, 'toc');
+        if (prepared instanceof Response) return prepared;
+        const { title, text, documentId } = prepared;
 
         const jsonExample = `{
   "toc": [
@@ -103,33 +51,21 @@ ${text}
 ### ⚠️ 중요
 - 반드시 JSON 형식으로만 응답하세요.
 - 다른 설명이나 텍스트는 포함하지 마세요.
-- \`\`\`json과 \`\`\` 사이에 JSON만 포함되어야 합니다.
 `;
 
-        console.log('🚀 [TOC API] Gemini 호출 시작');
-        const result = await model.generateContent(tocPrompt);
-        console.log('✅ [TOC API] Gemini 응답 받음');
-
-        const response = await result.response;
-        const responseText = response.text();
-        console.log('📝 [TOC API] 응답 텍스트 길이:', responseText.length);
-
-        // JSON 추출 (```json과 ``` 사이의 내용)
-        const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/);
-        if (!jsonMatch) {
-            console.error('❌ [TOC API] JSON 파싱 실패, 응답:', responseText.substring(0, 200));
-            throw new Error('유효한 JSON 응답을 받지 못했습니다.');
+        console.log('🚀 [TOC API] OpenAI 호출 시작');
+        const tocData = await generateBlogJson(tocPrompt, 1200, request.signal);
+        const toc = tocData.toc;
+        if (!Array.isArray(toc) || !toc.length || !toc.every(item => typeof item === 'string' && item.trim())) {
+            throw new Error('생성 응답 형식이 올바르지 않습니다.');
         }
-
-        console.log('🎯 [TOC API] JSON 추출 성공');
-        const tocData = JSON.parse(jsonMatch[1]);
 
         // documentId가 있으면 자동 저장 (string[] 형태로 저장)
         if (documentId && tocData.toc && Array.isArray(tocData.toc)) {
             console.log('💾 [TOC API] 자동 저장 시작');
             try {
                 const saveResult = await updateAnalyzedInfo(documentId, {
-                    toc: tocData.toc // string[] 형태로 저장
+                    toc: toc // string[] 형태로 저장
                 });
 
                 if (saveResult.success) {
@@ -143,7 +79,7 @@ ${text}
             }
         }
 
-        console.log('✅ [TOC API] 성공 완료, 목차 수:', tocData.toc?.length);
+        console.log('✅ [TOC API] 성공 완료, 목차 수:', toc.length);
 
         return NextResponse.json(tocData);
     } catch (error) {

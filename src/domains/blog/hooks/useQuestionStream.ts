@@ -94,18 +94,12 @@ export function useQuestionStream() {
         setState({ status: 'loading' });
 
         try {
-            // documentId를 포함한 요청 데이터
-            const requestBody = {
-                ...input,
-                documentId // API에서 자동 저장을 위해 documentId 전달
-            };
-
             const response = await fetch('/api/blog/questions', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(requestBody),
+                body: JSON.stringify({ documentId }),
                 signal: abortControllerRef.current.signal,
             });
 
@@ -150,69 +144,39 @@ export function useQuestionStream() {
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             const questions: Question[] = [];
-            const receivedQuestions = new Set<string>(); // 중복 방지
+            const receivedQuestions = new Set<string>();
+            let buffer = '';
 
-            console.log('📡 [면접질문] 스트림 읽기 시작');
             setState({ status: 'streaming', questions: [] });
-
             try {
                 while (true) {
                     const { done, value } = await reader.read();
-
                     if (done) {
-                        console.log('✅ [면접질문] 스트림 완료 (API에서 자동 저장됨)');
-                        setState({ status: 'completed', questions });
-                        break;
+                        throw new Error('면접 질문 응답이 끝나기 전에 연결이 종료되었습니다.');
                     }
 
-                    const chunk = decoder.decode(value, { stream: true });
-
-                    // SSE 형식 파싱 (data: {...})
-                    const lines = chunk.split('\n');
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            try {
-                                const jsonData = line.slice(6); // 'data: ' 제거
-                                const parsedData = JSON.parse(jsonData);
-
-                                // 에러 처리
-                                if (parsedData.error) {
-                                    console.error('❌ [면접질문] 서버 에러:', parsedData.error);
-                                    setState({
-                                        status: 'error',
-                                        message: parsedData.error,
-                                        questions
-                                    });
-                                    return;
-                                }
-
-                                // 질문 데이터 처리
-                                if (parsedData.question && parsedData.answer) {
-                                    const questionKey = `${parsedData.question}_${parsedData.answer}`;
-
-                                    // 중복 질문 제거
-                                    if (!receivedQuestions.has(questionKey)) {
-                                        receivedQuestions.add(questionKey);
-                                        questions.push({
-                                            question: parsedData.question,
-                                            answer: parsedData.answer
-                                        });
-
-                                        console.log(`📨 [면접질문] 새 질문 수신 (${questions.length}번째):`, {
-                                            question: parsedData.question.substring(0, 50) + '...',
-                                            answer: parsedData.answer.substring(0, 30) + '...'
-                                        });
-
-                                        // 실시간 상태 업데이트
-                                        setState({ status: 'streaming', questions: [...questions] });
-                                    } else {
-                                        console.log('⏭️ [면접질문] 중복 질문 건너뛰기');
-                                    }
-                                }
-                            } catch (parseError) {
-                                console.warn('⚠️ [면접질문] JSON 파싱 실패:', line);
-                            }
+                    buffer += decoder.decode(value, { stream: true });
+                    const events = buffer.split('\n\n');
+                    buffer = events.pop() ?? '';
+                    for (const event of events) {
+                        if (!event.startsWith('data: ')) continue;
+                        const data = event.slice(6);
+                        if (data === '[DONE]') {
+                            setState({ status: 'completed', questions: [...questions] });
+                            return;
                         }
+
+                        const parsed = JSON.parse(data);
+                        if (typeof parsed.error === 'string') {
+                            setState({ status: 'error', message: parsed.error, questions: [...questions] });
+                            return;
+                        }
+                        if (typeof parsed.question !== 'string' || typeof parsed.answer !== 'string') continue;
+                        const key = JSON.stringify([parsed.question, parsed.answer]);
+                        if (receivedQuestions.has(key)) continue;
+                        receivedQuestions.add(key);
+                        questions.push({ question: parsed.question, answer: parsed.answer });
+                        setState({ status: 'streaming', questions: [...questions] });
                     }
                 }
             } catch (streamError) {
@@ -228,6 +192,7 @@ export function useQuestionStream() {
                     });
                 }
             } finally {
+                await reader.cancel().catch(() => {});
                 reader.releaseLock();
             }
 

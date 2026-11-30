@@ -78,8 +78,11 @@ const SummaryListViewComponent: React.FC<SummaryListViewProps> = ({ onTocReady }
             (analyzedState.fieldStatus.summary === 'loading' || analyzedState.fieldStatus.summary === 'completed')) {
 
             // 마크다운 전처리 - 유틸리티 클래스 사용
+            const summary = analyzedState.summary.trim();
+            // Some saved summaries wrap the whole document, including its SQL examples.
+            const wrapped = summary.match(/^```(?:markdown|md)?[ \t]*\r?\n(## [^]*?)\r?\n```$/i);
             const preprocessedText = MarkdownPreprocessor.preprocessWithLog(
-                analyzedState.summary,
+                wrapped?.[1] ?? summary,
                 'SummaryListView'
             );
 

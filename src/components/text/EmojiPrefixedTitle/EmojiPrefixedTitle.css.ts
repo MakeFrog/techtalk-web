@@ -9,6 +9,8 @@ export const container = style({
 
 export const emoji = style({
     ...textStyles.headline1,
+    fontFamily: '"Apple Color Emoji", "Noto Color Emoji", sans-serif',
+    flexShrink: 0,
 });
 
 export const title = style({

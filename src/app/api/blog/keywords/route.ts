@@ -1,68 +1,16 @@
+import { prepareBlogGeneration } from '@/domains/blog/services/blogGenerationRequest';
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { updateAnalyzedInfo, checkFieldExists } from '@/domains/blog/services/analyzedInfoService';
+import { generateBlogJson } from '@/domains/blog/services/openaiService';
+import { updateAnalyzedInfo } from '@/domains/blog/services/analyzedInfoService';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 export async function POST(request: NextRequest) {
     try {
         console.log('🔍 [Keywords API] 요청 시작');
 
-        const { title, text, documentId } = await request.json();
-        console.log('📥 [Keywords API] 요청 데이터:', {
-            titleLength: title?.length,
-            textLength: text?.length,
-            documentId,
-            hasDocumentId: !!documentId
-        });
-
-        if (!title || !text) {
-            console.log('❌ [Keywords API] 필수 데이터 누락');
-            return NextResponse.json(
-                { error: '제목과 본문이 필요합니다.' },
-                { status: 400 }
-            );
-        }
-
-        // documentId가 있으면 기존 저장된 키워드 확인
-        if (documentId) {
-            console.log('🔍 [Keywords API] 기존 키워드 확인 중:', documentId);
-            const existsResult = await checkFieldExists(documentId, 'programming_keywords');
-
-            if (existsResult.exists) {
-                console.log('✅ [Keywords API] 기존 키워드 발견, 저장된 데이터 반환');
-                return NextResponse.json(
-                    {
-                        message: '기존 저장된 키워드를 사용합니다.',
-                        useExisting: true,
-                        keywords: existsResult.data // 실제 저장된 키워드 데이터
-                    },
-                    { status: 200 }
-                );
-            }
-            console.log('📭 [Keywords API] 기존 키워드 없음, 새로 생성');
-        }
-
-        console.log('🔑 [Keywords API] API 키 확인:', !!process.env.GEMINI_API_KEY);
-
-        if (!process.env.GEMINI_API_KEY) {
-            console.error('❌ [Keywords API] GEMINI_API_KEY 환경변수 없음');
-            return NextResponse.json(
-                { error: 'API 키가 설정되지 않았습니다.' },
-                { status: 500 }
-            );
-        }
-
-        // Gemini Flash 2.0 모델 설정
-        const model = genAI.getGenerativeModel({
-            model: "gemini-2.0-flash",
-            generationConfig: {
-                temperature: 0.7,
-                topK: 40,
-                topP: 0.95,
-                maxOutputTokens: 2000,
-            }
-        });
+        const prepared = await prepareBlogGeneration(request, 'programming_keywords');
+        if (prepared instanceof Response) return prepared;
+        const { title, text, documentId } = prepared;
 
         const keywordsJsonExample = `{
   "keywords": [
@@ -103,26 +51,14 @@ ${text}
 ### ⚠️ 중요
 - 반드시 JSON 형식으로만 응답하세요.
 - 다른 설명이나 텍스트는 포함하지 마세요.
-- \`\`\`json과 \`\`\` 사이에 JSON만 포함되어야 합니다.
 `;
 
-        console.log('🚀 [Keywords API] Gemini 호출 시작');
-        const result = await model.generateContent(keywordsPrompt);
-        console.log('✅ [Keywords API] Gemini 응답 받음');
-
-        const response = await result.response;
-        const responseText = response.text();
-        console.log('📝 [Keywords API] 응답 텍스트 길이:', responseText.length);
-
-        // JSON 추출 (```json과 ``` 사이의 내용)
-        const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/);
-        if (!jsonMatch) {
-            console.error('❌ [Keywords API] JSON 파싱 실패, 응답:', responseText.substring(0, 200));
-            throw new Error('유효한 JSON 응답을 받지 못했습니다.');
+        console.log('🚀 [Keywords API] OpenAI 호출 시작');
+        const keywordsData = await generateBlogJson(keywordsPrompt, 2200, request.signal);
+        const keywords = keywordsData.keywords;
+        if (!Array.isArray(keywords) || !keywords.length || !keywords.every(item => typeof item?.keyword === 'string' && item.keyword.trim() && typeof item?.description === 'string' && item.description.trim())) {
+            throw new Error('생성 응답 형식이 올바르지 않습니다.');
         }
-
-        console.log('🎯 [Keywords API] JSON 추출 성공');
-        const keywordsData = JSON.parse(jsonMatch[1]);
 
         // documentId가 있으면 자동 저장
         if (documentId && keywordsData.keywords && Array.isArray(keywordsData.keywords)) {
@@ -143,7 +79,7 @@ ${text}
             }
         }
 
-        console.log('✅ [Keywords API] 성공 완료, 키워드 수:', keywordsData.keywords?.length);
+        console.log('✅ [Keywords API] 성공 완료, 키워드 수:', keywords.length);
 
         return NextResponse.json(keywordsData);
     } catch (error) {

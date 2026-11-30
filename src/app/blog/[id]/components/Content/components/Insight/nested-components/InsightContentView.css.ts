@@ -5,6 +5,7 @@ import { SizeConfig } from '@/styles/sizeConfig';
 // 컨테이너 스타일 - 자연스러운 배경
 export const contentContainer = style({
     ...textStyles.title1,
+    fontFamily: 'inherit',
     fontWeight: 500,
     width: '100%',
     padding: '20px 24px',
@@ -14,7 +15,6 @@ export const contentContainer = style({
     lineHeight: '1.7',
     // fontSize: '15px',
     color: '#374151',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     position: 'relative',
     overflow: 'hidden',
 

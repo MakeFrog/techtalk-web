@@ -89,18 +89,12 @@ export function useInsightStream() {
         setState({ status: 'loading' });
 
         try {
-            // documentId를 포함한 요청 데이터
-            const requestBody = {
-                ...blogInput,
-                documentId // API에서 자동 저장을 위해 documentId 전달
-            };
-
             const response = await fetch('/api/blog/insights', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(requestBody),
+                body: JSON.stringify({ documentId }),
                 signal: abortControllerRef.current.signal, // 취소 가능한 요청
             });
 

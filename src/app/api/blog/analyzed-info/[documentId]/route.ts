@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAnalyzedInfo } from '@/domains/blog/services/analyzedInfoService';
 
 interface RouteParams {
-    params: { documentId: string };
+    params: Promise<{ documentId: string }>;
 }
 
 /**
@@ -14,7 +14,7 @@ export async function GET(
     { params }: RouteParams
 ): Promise<NextResponse> {
     try {
-        const { documentId } = params;
+        const { documentId } = await params;
 
         console.log(`🔍 [AnalyzedInfo API] 조회 요청: ${documentId}`);
 

@@ -39,11 +39,6 @@ export type GetResult =
     | { success: true; data: null; exists: false }
     | { success: false; error: string; exists: false };
 
-// 필드 존재 확인 결과 타입
-export type FieldExistsResult =
-    | { exists: true; data: any }
-    | { exists: false; data: null };
-
 /**
  * 분석 정보 부분 업데이트
  * 
@@ -180,43 +175,3 @@ export async function getAnalyzedInfo(documentId: string): Promise<GetResult> {
         };
     }
 }
-
-/**
- * 특정 필드 존재 여부 확인
- * 
- * @param documentId 블로그 문서 ID
- * @param field 확인할 필드명
- * @returns 필드 존재 여부와 데이터
- */
-export async function checkFieldExists(
-    documentId: string,
-    field: keyof AnalyzedInfo
-): Promise<FieldExistsResult> {
-    try {
-        const result = await getAnalyzedInfo(documentId);
-
-        if (result.success && result.exists) {
-            const fieldValue = result.data[field];
-            let exists = fieldValue !== undefined && fieldValue !== null;
-
-            // 배열인 경우 길이도 확인
-            if (Array.isArray(fieldValue)) {
-                exists = exists && fieldValue.length > 0;
-            }
-
-            // 문자열인 경우 빈 문자열도 확인
-            if (typeof fieldValue === 'string') {
-                exists = exists && fieldValue.trim().length > 0;
-            }
-
-            if (exists) {
-                return { exists: true, data: fieldValue };
-            }
-        }
-
-        return { exists: false, data: null };
-    } catch (error) {
-        console.error(`❌ [AnalyzedInfo] 필드 존재 확인 실패 (${documentId}, ${field}):`, error);
-        return { exists: false, data: null };
-    }
-} 

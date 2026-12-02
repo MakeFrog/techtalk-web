@@ -1,3 +1,4 @@
+import type { BlogBasicInfoState } from '@/domains/blog/providers/BlogBasicInfoProvider';
 import { doc, getDoc, collection, getDocs } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 
@@ -130,24 +131,31 @@ function mapIdToName(
     return { type: 'skill', name: id };
 }
 
-/**
- * Firestore 문서 존재 여부만 체크하는 함수
- * page.tsx에서 404 처리를 위해 사용
- */
-export async function checkDocumentExists(documentId: string): Promise<boolean> {
+/** Fetch the title and article together so they can render in the first HTML response. */
+export async function fetchBlogBasicInfo(documentId: string): Promise<BlogBasicInfoState | null> {
+    const blog = doc(firestore, BLOGS_COLLECTION, documentId);
     try {
-        console.log(`🔍 [서버] 문서 존재 여부 체크: ${documentId}`);
-
-        const docRef = doc(firestore, BLOGS_COLLECTION, documentId);
-        const docSnap = await getDoc(docRef);
-
-        const exists = docSnap.exists();
-        console.log(`${exists ? '✅' : '❌'} [서버] 문서 존재 여부: ${exists}`);
-
-        return exists;
+        const [metadata, content] = await Promise.all([
+            getDoc(blog),
+            getDoc(doc(blog, 'Content', 'content')),
+        ]);
+        if (!metadata.exists()) return null;
+        if (!content.exists()) return { status: 'error', error: '블로그 본문을 찾을 수 없습니다.' };
+        const data = metadata.data();
+        return {
+            status: 'success',
+            data: {
+                title: data.title,
+                content: content.data().text || '',
+                thumbnailUrl: data.thumbnail_url,
+                linkUrl: data.link_url,
+                skillIds: data.related_skill_ids || [],
+                jobGroupIds: data.related_job_group_ids || [],
+            },
+        };
     } catch (error) {
-        console.error('❌ [서버] 문서 존재 여부 체크 실패:', error);
-        return false;
+        console.error('블로그 조회 실패', error);
+        return { status: 'error', error: '잠시 후 다시 시도해 주세요.' };
     }
 }
 

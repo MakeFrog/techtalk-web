@@ -4,7 +4,7 @@ import NotFound from "./components/NotFound/NotFound";
 import { BlogDataProvider } from "@/domains/blog/providers/BlogDataProvider";
 import { BlogBasicInfoProvider } from "@/domains/blog/providers/BlogBasicInfoProvider";
 import { AnalyzedInfoProvider } from "@/domains/blog/providers/AnalyzedInfoProvider";
-import { checkDocumentExists } from "@/domains/blog/services/blogDataService";
+import { fetchBlogBasicInfo } from "@/domains/blog/services/blogDataService";
 import { WebsiteStructuredData } from "@/components/SEO/WebsiteStructuredData";
 import { container, contentSection, originBlogSection } from "./page.css";
 
@@ -23,10 +23,10 @@ export default async function BlogDetailPage({ params }: BlogDetailPageProps) {
     console.log(`🔗 [서버] 블로그 페이지 접근: ${documentId}`);
 
     // 문서 존재 여부 체크
-    const documentExists = await checkDocumentExists(documentId);
+    const basicInfo = await fetchBlogBasicInfo(documentId);
 
     // 문서가 없으면 404 UI와 기본 SEO 데이터 표시
-    if (!documentExists) {
+    if (!basicInfo) {
         console.log(`❌ [서버] 문서 없음: ${documentId}`);
         return (
             <>
@@ -57,7 +57,7 @@ export default async function BlogDetailPage({ params }: BlogDetailPageProps) {
             />
 
             <BlogDataProvider documentId={documentId} documentExists={true}>
-                <BlogBasicInfoProvider documentId={documentId}>
+                <BlogBasicInfoProvider documentId={documentId} state={basicInfo}>
                     <AnalyzedInfoProvider>
                         <div className={container}>
                             <div className={contentSection}>

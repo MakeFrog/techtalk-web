@@ -2,7 +2,7 @@
 
 import { Gap } from "@/components/gap/Gap.tsx";
 import ContentHeader from "./components/ContentHeader/ContentHeader.tsx";
-import { containerVariants, loadingContainer, errorContainer, errorDetailText } from "./Content.css.ts";
+import { containerVariants, errorContainer, errorDetailText } from "./Content.css.ts";
 import { useInsightStream } from "@/domains/blog/hooks/useInsightStream";
 import { useBlogBasicInfo } from "@/domains/blog/providers/BlogBasicInfoProvider";
 import { useEffect, Suspense, lazy, useState } from "react";
@@ -57,8 +57,8 @@ export default function Content() {
     if (state.status === 'loading') {
         return (
             <section className={containerClass}>
-                <div className={loadingContainer}>
-                    {/* 블로그 데이터를 로딩 중입니다... */}
+                <div role="status" aria-label="블로그 불러오는 중">
+                    <SectionLoader />
                 </div>
             </section>
         );
@@ -74,6 +74,7 @@ export default function Content() {
                     <span className={errorDetailText}>
                         {state.error}
                     </span>
+                    <button type="button" onClick={() => window.location.reload()}>다시 시도</button>
                 </div>
             </section>
         );
